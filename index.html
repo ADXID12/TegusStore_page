@@ -3,22 +3,54 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TeguStore</title>
+    <title>TeguStore - Tienda en línea</title>
+    <link rel="icon" type="image/jpeg" href="logo_TeguStore.jpg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <link rel="icon" type="image/jpeg" href="logo_TeguStore.jpg">
 </head>
 <body>
-    <a href="login.html" class="btn-admin">Admin</a>
+    <!-- Menú lateral de categorías -->
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
 
-    <div class="contenedor">
-        <img src="logo_TeguStore.jpg" alt="Logo de TeguStore" class="logo">
-        <h1>Tegu<span>Store</span></h1>
-        <p>Tu tienda en línea en Tegucigalpa. Descubre nuestros productos disponibles y haz tu pedido directo por WhatsApp.</p>
-        <a href="catalogo.html" class="boton">Ver Catálogo</a>
-    </div>
+    <aside id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+            <h3>Tegu<span>Store</span></h3>
+            <button id="btn-cerrar-menu" class="btn-cerrar-menu" aria-label="Cerrar menú">×</button>
+        </div>
+
+        <p class="sidebar-titulo-seccion">Categorías</p>
+        <div id="lista-categorias-sidebar"></div>
+
+        <p class="sidebar-titulo-seccion" style="margin-top: 25px;">Cuenta</p>
+        <a href="login.html" class="sidebar-link">Acceso Admin</a>
+    </aside>
+
+    <!-- Cabecera principal -->
+    <header class="header-catalogo" style="position: sticky; top: 0; z-index: 90;">
+        <button id="btn-abrir-menu" class="btn-menu">☰ Categorías</button>
+        
+        <a href="index.html" class="marca-header" style="text-decoration: none; color: inherit;">
+            <img src="logo_TeguStore.jpg" alt="Logo TeguStore" class="logo-pequeno">
+            <span>Tegu<span>Store</span></span>
+        </a>
+
+        <a href="login.html" class="btn-admin-static">Admin</a>
+    </header>
+
+    <!-- Franja de presentación compacta -->
+    <section style="text-align: center; padding: 35px 20px 10px; max-width: 800px; margin: 0 auto;">
+        <h1 id="titulo-catalogo" style="font-family: 'Cinzel', serif; font-size: 2rem; margin-bottom: 8px;">Nuestro Catálogo</h1>
+        <p class="subtitulo" style="opacity: 0.85;">Tu tienda en línea en Tegucigalpa. Haz tu pedido directo por WhatsApp.</p>
+    </section>
+
+    <!-- Grid de productos -->
+    <main class="seccion-catalogo" style="padding-top: 15px;">
+        <div class="grid-productos" id="grid-productos">
+            <p style="grid-column: 1 / -1; opacity: 0.75;">Cargando productos...</p>
+        </div>
+    </main>
 
     <footer class="footer">
         <div class="redes-sociales">
@@ -34,5 +66,96 @@
         </div>
         <p class="copyright">© 2026 TeguStore. Todos los derechos reservados.</p>
     </footer>
+
+    <script type="module">
+        import { db } from "./firebase_config.js";
+        import { collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const numeroWhatsApp = "50400000000";
+        let todosLosProductos = [];
+        let categorias = [];
+
+        const sidebar = document.getElementById("sidebar");
+        const overlay = document.getElementById("sidebar-overlay");
+        const abrirMenu = () => { sidebar.classList.add("abierto"); overlay.classList.add("activo"); };
+        const cerrarMenu = () => { sidebar.classList.remove("abierto"); overlay.classList.remove("activo"); };
+        document.getElementById("btn-abrir-menu").addEventListener("click", abrirMenu);
+        document.getElementById("btn-cerrar-menu").addEventListener("click", cerrarMenu);
+        overlay.addEventListener("click", cerrarMenu);
+
+        function cargarCategoriasSidebar(categoriaActiva = "Todas") {
+            const contenedor = document.getElementById("lista-categorias-sidebar");
+            contenedor.innerHTML = "";
+
+            const btnTodas = document.createElement("button");
+            btnTodas.className = "sidebar-link" + (categoriaActiva === "Todas" ? " activo" : "");
+            btnTodas.textContent = "Todas";
+            btnTodas.onclick = () => { filtrarProductos("Todas"); cerrarMenu(); };
+            contenedor.appendChild(btnTodas);
+
+            categorias.forEach((cat) => {
+                const btn = document.createElement("button");
+                btn.className = "sidebar-link" + (categoriaActiva === cat ? " activo" : "");
+                btn.textContent = cat;
+                btn.onclick = () => { filtrarProductos(cat); cerrarMenu(); };
+                contenedor.appendChild(btn);
+            });
+        }
+
+        function filtrarProductos(categoria) {
+            const grid = document.getElementById("grid-productos");
+            const titulo = document.getElementById("titulo-catalogo");
+            titulo.textContent = categoria === "Todas" ? "Nuestro Catálogo" : categoria;
+
+            const filtrados = categoria === "Todas"
+                ? todosLosProductos
+                : todosLosProductos.filter((p) => (p.categoria || "General") === categoria);
+
+            grid.innerHTML = "";
+            if (filtrados.length === 0) {
+                grid.innerHTML = '<p style="grid-column: 1 / -1; opacity: 0.8;">No hay productos en esta categoría todavía.</p>';
+                cargarCategoriasSidebar(categoria);
+                return;
+            }
+
+            filtrados.forEach((prod) => {
+                const vendido = prod.estado === "vendido";
+                const mensaje = `Hola, me interesa ${prod.nombre} (L. ${prod.precio}) de TeguStore.`;
+                const urlWhatsApp = `https://api.whatsapp.com/send?phone=${numeroWhatsApp}&text=${encodeURIComponent(mensaje)}`;
+
+                const tarjeta = document.createElement("div");
+                tarjeta.className = "tarjeta-producto" + (vendido ? " producto-vendido" : "");
+                tarjeta.innerHTML = `
+                    <img src="${prod.imagen}" alt="${prod.nombre}" class="foto-producto">
+                    <span class="etiqueta-categoria ${vendido ? "etiqueta-vendido" : ""}">
+                        ${vendido ? "Vendido" : (prod.categoria || "General")}
+                    </span>
+                    <h3>${prod.nombre}</h3>
+                    <p class="descripcion">${prod.descripcion}</p>
+                    <span class="precio">L. ${prod.precio}</span>
+                    ${
+                        vendido
+                            ? '<span class="boton boton-chico boton-vendido">Vendido</span>'
+                            : `<a href="${urlWhatsApp}" target="_blank" rel="noopener noreferrer" class="boton boton-chico">Lo quiero</a>`
+                    }
+                `;
+                grid.appendChild(tarjeta);
+            });
+
+            cargarCategoriasSidebar(categoria);
+        }
+
+        async function iniciar() {
+            const catSnap = await getDocs(collection(db, "categorias"));
+            categorias = catSnap.docs.map((d) => d.data().nombre);
+
+            const prodSnap = await getDocs(query(collection(db, "productos"), orderBy("creado", "desc")));
+            todosLosProductos = prodSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+            filtrarProductos("Todas");
+        }
+
+        iniciar();
+    </script>
 </body>
 </html>
