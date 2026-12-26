@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo - TeguStore</title>
+    <link rel="icon" type="image/jpeg" href="logo_TeguStore.jpg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <aside id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+            <h3>Tegu<span>Store</span></h3>
+            <button id="btn-cerrar-menu" class="btn-cerrar-menu" aria-label="Cerrar menú">×</button>
+        </div>
+
+        <p class="sidebar-titulo-seccion">Navegación</p>
+        <a href="index.html" class="sidebar-link">Inicio</a>
+        <a href="catalogo.html" class="sidebar-link">Catálogo completo</a>
+        <a href="login.html" class="sidebar-link">Acceso Admin</a>
+
+        <p class="sidebar-titulo-seccion">Categorías</p>
+        <div id="lista-categorias-sidebar"></div>
+    </aside>
+
+    <header class="header-catalogo">
+        <button id="btn-abrir-menu" class="btn-menu">☰ Menú</button>
+        <div class="marca-header">
+            <img src="logo_TeguStore.jpg" alt="Logo TeguStore" class="logo-pequeno">
+            <span>Tegu<span>Store</span></span>
+        </div>
+    </header>
+
+    <main class="seccion-catalogo">
+        <h1 id="titulo-catalogo">Nuestro Catálogo</h1>
+        <p class="subtitulo">Explora los productos disponibles en Tegucigalpa.</p>
+        <div class="grid-productos" id="grid-productos">
+            <p style="grid-column: 1 / -1; opacity: 0.75;">Cargando productos...</p>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="redes-sociales">
+            <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" class="enlace-red">
+                Instagram
+            </a>
+            <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" class="enlace-red">
+                Facebook
+            </a>
+            <a href="https://api.whatsapp.com/send?phone=50400000000&text=Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20TeguStore." target="_blank" rel="noopener noreferrer" class="enlace-red">
+                WhatsApp
+            </a>
+        </div>
+        <p class="copyright">© 2026 TeguStore. Todos los derechos reservados.</p>
+    </footer>
+
+    <script type="module">
+        import { db } from "./firebase_config.js";
+        import { collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const numeroWhatsApp = "50400000000";
+        let todosLosProductos = [];
+        let categorias = [];
+
+        const sidebar = document.getElementById("sidebar");
+        const overlay = document.getElementById("sidebar-overlay");
+        const abrirMenu = () => { sidebar.classList.add("abierto"); overlay.classList.add("activo"); };
+        const cerrarMenu = () => { sidebar.classList.remove("abierto"); overlay.classList.remove("activo"); };
+        document.getElementById("btn-abrir-menu").addEventListener("click", abrirMenu);
+        document.getElementById("btn-cerrar-menu").addEventListener("click", cerrarMenu);
+        overlay.addEventListener("click", cerrarMenu);
+
+        function cargarCategoriasSidebar(categoriaActiva = "Todas") {
+            const contenedor = document.getElementById("lista-categorias-sidebar");
+            contenedor.innerHTML = "";
+
+            const btnTodas = document.createElement("button");
+            btnTodas.className = "sidebar-link" + (categoriaActiva === "Todas" ? " activo" : "");
+            btnTodas.textContent = "Todas";
+            btnTodas.onclick = () => { filtrarProductos("Todas"); cerrarMenu(); };
+            contenedor.appendChild(btnTodas);
+
+            categorias.forEach((cat) => {
+                const btn = document.createElement("button");
+                btn.className = "sidebar-link" + (categoriaActiva === cat ? " activo" : "");
+                btn.textContent = cat;
+                btn.onclick = () => { filtrarProductos(cat); cerrarMenu(); };
+                contenedor.appendChild(btn);
+            });
+        }
+
+        function filtrarProductos(categoria) {
+            const grid = document.getElementById("grid-productos");
+            const titulo = document.getElementById("titulo-catalogo");
+            titulo.textContent = categoria === "Todas" ? "Nuestro Catálogo" : categoria;
+
+            const filtrados = categoria === "Todas"
+                ? todosLosProductos
+                : todosLosProductos.filter((p) => (p.categoria || "General") === categoria);
+
+            grid.innerHTML = "";
+            if (filtrados.length === 0) {
+                grid.innerHTML = '<p style="grid-column: 1 / -1; opacity: 0.8;">No hay productos en esta categoría todavía.</p>';
+                cargarCategoriasSidebar(categoria);
+                return;
+            }
+
+            filtrados.forEach((prod) => {
+                const vendido = prod.estado === "vendido";
+                const mensaje = `Hola, me interesa ${prod.nombre} (L. ${prod.precio}) de TeguStore.`;
+                const urlWhatsApp = `https://api.whatsapp.com/send?phone=${numeroWhatsApp}&text=${encodeURIComponent(mensaje)}`;
+
+                const tarjeta = document.createElement("div");
+                tarjeta.className = "tarjeta-producto" + (vendido ? " producto-vendido" : "");
+                tarjeta.innerHTML = `
+                    <img src="${prod.imagen}" alt="${prod.nombre}" class="foto-producto">
+                    <span class="etiqueta-categoria ${vendido ? "etiqueta-vendido" : ""}">
+                        ${vendido ? "Vendido" : (prod.categoria || "General")}
+                    </span>
+                    <h3>${prod.nombre}</h3>
+                    <p class="descripcion">${prod.descripcion}</p>
+                    <span class="precio">L. ${prod.precio}</span>
+                    ${
+                        vendido
+                            ? '<span class="boton boton-chico boton-vendido">Vendido</span>'
+                            : `<a href="${urlWhatsApp}" target="_blank" rel="noopener noreferrer" class="boton boton-chico">Lo quiero</a>`
+                    }
+                `;
+                grid.appendChild(tarjeta);
+            });
+
+            cargarCategoriasSidebar(categoria);
+        }
+
+        async function iniciar() {
+            const catSnap = await getDocs(collection(db, "categorias"));
+            categorias = catSnap.docs.map((d) => d.data().nombre);
+
+            const prodSnap = await getDocs(query(collection(db, "productos"), orderBy("creado", "desc")));
+            todosLosProductos = prodSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+            filtrarProductos("Todas");
+        }
+
+        iniciar();
+    </script>
+</body>
+</html>
